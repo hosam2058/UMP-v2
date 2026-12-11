@@ -67,3 +67,26 @@ test("quality distinguishes missing, malformed, incompatible, incomplete, and am
   assert.equal(ambiguous.status, "ambiguous");
   assert.deepEqual(ambiguous.reasons, ["AMBIGUOUS_OBSERVATIONS"]);
 });
+
+test("quality applies repository decimal syntax and rejects invalid temporal or required provenance metadata", () => {
+  assert.equal(
+    assessFinancialInputQuality(requirement, [{ ...fact, value: "1.25e+3" }])
+      .status,
+    "suitable",
+  );
+  assert.equal(
+    assessFinancialInputQuality(requirement, [{ ...fact, value: "+1" }]).status,
+    "invalid",
+  );
+  assert.equal(
+    assessFinancialInputQuality(requirement, [
+      { ...fact, reportingStart: "2026-01-01", reportingEnd: "2025-12-31" },
+    ]).status,
+    "invalid",
+  );
+  const missingAsOf = assessFinancialInputQuality(requirement, [
+    { ...fact, sourceAsOf: null },
+  ]);
+  assert.equal(missingAsOf.status, "incomplete");
+  assert.ok(missingAsOf.reasons.includes("MISSING_REQUIRED_PROVENANCE"));
+});

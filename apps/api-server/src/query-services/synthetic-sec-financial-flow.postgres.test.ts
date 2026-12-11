@@ -284,6 +284,39 @@ test("PostgreSQL: synthetic SEC fixture flows through onboarding, ingestion, tru
             "synthetic-sec-flow@1",
           );
         }
+        const missingEligibility = await runtime.eligibility.assessByInstrument(
+          { symbol, exchange: "XNAS" },
+          {
+            analysisId: "synthetic-missing-input",
+            inputs: [
+              {
+                id: "liabilities",
+                taxonomy: "us-gaap",
+                tag: "Liabilities",
+                unit: "USD",
+                reportingStart: null,
+                reportingEnd: "2025-12-31",
+                requireProvenance: true,
+              },
+            ],
+          },
+        );
+        assert.equal(missingEligibility.status, "blocked");
+        if (
+          missingEligibility.status === "blocked" &&
+          "inputs" in missingEligibility
+        )
+          assert.deepEqual(missingEligibility.inputs[0]?.reasons, [
+            "MISSING_OBSERVATION",
+          ]);
+        assert.deepEqual(providerCalls, [
+          "company",
+          "facts",
+          "filings",
+          "company",
+          "facts",
+          "filings",
+        ]);
         assert.deepEqual(
           await runtime.queries.assessFinancialDataReadinessByInstrument({
             symbol: "NO-SUCH-SYNTH",

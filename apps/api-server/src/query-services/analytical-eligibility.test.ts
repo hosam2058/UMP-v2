@@ -31,7 +31,13 @@ function service(
   return new AnalyticalEligibilityService({
     getFundamentalFactsByInstrument: async () =>
       status === "available"
-        ? { status, items, limit: 100, mapping: { revisionId: "fixture@1" } }
+        ? {
+            status,
+            items,
+            limit: 100,
+            mapping: { revisionId: "fixture@1" },
+            company: { cik: "0000123456" },
+          }
         : { status: "unauthorized-mapping" },
   } as never);
 }
@@ -95,4 +101,75 @@ test("eligibility fails closed for missing facts, bounded results, policy gaps, 
     ),
     { status: "blocked", reason: "AUTHORIZATION_OR_IDENTITY_UNAVAILABLE" },
   );
+});
+
+test("eligibility validates malformed declarations before reads and requires stable authorization across inputs", async () => {
+  let calls = 0;
+  const query = {
+    getFundamentalFactsByInstrument: async () => {
+      calls += 1;
+      return {
+        status: "available" as const,
+        items: [fact],
+        limit: 100,
+        mapping: { revisionId: calls === 1 ? "fixture@1" : "fixture@2" },
+        company: { cik: "0000123456" },
+      };
+    },
+  };
+  const gate = new AnalyticalEligibilityService(query as never);
+  for (const malformed of [
+    { analysisId: "", inputs: req.inputs },
+    { analysisId: "x", inputs: [] },
+    {
+      analysisId: "x",
+      inputs: [
+        { ...req.inputs[0]!, id: "same" },
+        { ...req.inputs[0]!, id: "same" },
+      ],
+    },
+    {
+      analysisId: "x",
+      inputs: [{ ...req.inputs[0]!, reportingEnd: "2025-02-29" }],
+    },
+    {
+      analysisId: "x",
+      inputs: [
+        {
+          ...req.inputs[0]!,
+          reportingStart: "2026-01-01",
+          reportingEnd: "2025-12-31",
+        },
+      ],
+    },
+  ]) {
+    assert.deepEqual(
+      await gate.assessByInstrument(
+        { symbol: "ACME", exchange: "XNAS" },
+        malformed as never,
+      ),
+      { status: "invalid-input", reason: "INVALID_ANALYTICAL_REQUIREMENT" },
+    );
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(
+    await gate.assessByInstrument({ symbol: "ACME", exchange: "XNAS" }, req, {
+      mappingAsOf: new Date(Number.NaN),
+    }),
+    { status: "invalid-input", reason: "INVALID_MAPPING_AS_OF" },
+  );
+  const changed = await gate.assessByInstrument(
+    { symbol: "ACME", exchange: "XNAS" },
+    {
+      analysisId: "two-inputs",
+      inputs: [
+        { ...req.inputs[0]!, id: "assets-a" },
+        { ...req.inputs[0]!, id: "assets-b" },
+      ],
+    },
+  );
+  assert.deepEqual(changed, {
+    status: "blocked",
+    reason: "AUTHORIZATION_CHANGED_DURING_ASSESSMENT",
+  });
 });

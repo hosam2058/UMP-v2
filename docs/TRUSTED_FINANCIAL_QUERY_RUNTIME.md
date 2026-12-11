@@ -122,20 +122,48 @@ roll back their writes.
 `financial-data-quality.ts` supplies a pure evaluator for a declared financial
 input. It retains original fact observations and their exact decimal strings;
 it never converts a value to JavaScript `Number`. A zero such as `"0"` is a
-valid observation, while missing is represented separately. The evaluator
-reports machine-readable reasons for missing observations, invalid decimal
-syntax, incomplete required provenance, incompatible units/reporting context,
-ambiguous observations, and a bounded query that may conceal observations.
+valid observation, while missing is represented separately. Decimal syntax
+matches the database repository's canonical decimal contract, including
+exponent form. The evaluator reports `MISSING_OBSERVATION`,
+`INVALID_DECIMAL_VALUE`, `MISSING_REQUIRED_PROVENANCE`,
+`INCOMPATIBLE_UNIT`, `INCOMPATIBLE_REPORTING_CONTEXT`,
+`INVALID_REPORTING_CONTEXT`, `AMBIGUOUS_OBSERVATIONS`, and
+`QUERY_BOUND_MAY_HIDE_OBSERVATIONS`.
+
+An instant requirement uses `reportingStart: null`; a duration uses a valid
+calendar start date no later than its valid end date. Stored observations with
+invalid dates, a duration ending before it starts, or an invalid filing date
+are structurally invalid. A required provenance check requires nonblank source
+provider/name, a null or safe HTTPS source base URL, valid retrieval time, and
+a present valid `sourceAsOf`; readiness may still report a null `sourceAsOf`
+explicitly, but such a fact is not suitable when that analysis requires
+provenance.
 
 `AnalyticalEligibilityService`, available as `runtime.eligibility`, composes
 that evaluator with the existing authorized instrument query boundary. An
-analysis declares IDs, taxonomy/tag, optional unit and reporting/fiscal
-context, plus provenance/freshness-policy requirements. It reads persisted
-facts only and preserves those observations in the assessment. It is eligible
-only when every declared input has exactly one structurally suitable result;
-it blocks rather than selecting a source, filing version, decimal spelling, or
-period arbitrarily. A result that reaches the query limit is blocked because
-coverage cannot be established.
+analysis declares unique nonblank input IDs, taxonomy/tag, optional unit and
+reporting/fiscal context, plus provenance/freshness-policy requirements.
+Malformed declarations, duplicate IDs, invalid calendar dates/intervals,
+unsupported value types, and an invalid `mappingAsOf` are rejected before any
+stored query with `INVALID_ANALYTICAL_REQUIREMENT` or `INVALID_MAPPING_AS_OF`.
+It reads persisted facts only and preserves those observations in the
+assessment. Unit is deliberately evaluated after querying because the approved
+stored-query contract has no unit predicate; incompatible units therefore
+remain visible and fail closed rather than being silently filtered away.
+
+`mappingAsOf` is passed solely to curated mapping authorization: it determines
+whether that mapping was effective at that explicit time. It does not claim
+historical point-in-time availability or correctness of financial facts. Each
+input read must return the same mapping revision and company CIK; a mismatch
+blocks with `AUTHORIZATION_CHANGED_DURING_ASSESSMENT`. Authorization or
+identity denial blocks with `AUTHORIZATION_OR_IDENTITY_UNAVAILABLE`.
+
+An analysis is eligible only when every declared input has exactly one
+structurally suitable result. It blocks rather than selecting a source, filing
+version, decimal spelling, or period arbitrarily. A result at the query limit
+is blocked because coverage cannot be established. Equivalent decimal strings,
+different source observations, and differing contexts remain ambiguous until a
+reviewed reconciliation policy says otherwise.
 
 No freshness threshold, source precedence, reconciliation, restatement rule,
 currency conversion, accounting policy, financial calculation, or Shariah
@@ -150,8 +178,9 @@ future schema design.
 The focused unit tests are `financial-data-quality.test.ts` and
 `analytical-eligibility.test.ts`. The synthetic PostgreSQL flow additionally
 demonstrates a successful test-only eligibility assessment after explicit
-onboarding, offline ingestion, persistence, authorization, and readiness;
-its outer transaction is rolled back.
+onboarding, offline ingestion, persistence, authorization, and readiness, as
+well as a missing-input blocked assessment. Its outer transaction is rolled
+back and provider call tracking confirms eligibility reads do not invoke it.
 
 ## Remaining before public API activation
 
