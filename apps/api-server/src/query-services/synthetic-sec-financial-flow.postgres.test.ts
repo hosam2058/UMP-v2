@@ -256,6 +256,34 @@ test("PostgreSQL: synthetic SEC fixture flows through onboarding, ingestion, tru
         );
         assert.equal(readiness.fundamentals.provenance, "complete");
         assert.equal(readiness.freshness.status, "unknown");
+        const eligibility = await runtime.eligibility.assessByInstrument(
+          { symbol, exchange: "XNAS" },
+          {
+            analysisId: "synthetic-assets-fixture",
+            inputs: [
+              {
+                id: "assets",
+                taxonomy: "us-gaap",
+                tag: "Assets",
+                unit: "USD",
+                reportingStart: null,
+                reportingEnd: "2025-12-31",
+                requireProvenance: true,
+              },
+            ],
+          },
+        );
+        assert.equal(eligibility.status, "eligible");
+        if (eligibility.status === "eligible") {
+          assert.equal(
+            eligibility.inputs[0]?.observations[0]?.value,
+            EXACT_DECIMAL,
+          );
+          assert.equal(
+            eligibility.authorization?.mappingRevisionId,
+            "synthetic-sec-flow@1",
+          );
+        }
         assert.deepEqual(
           await runtime.queries.assessFinancialDataReadinessByInstrument({
             symbol: "NO-SUCH-SYNTH",

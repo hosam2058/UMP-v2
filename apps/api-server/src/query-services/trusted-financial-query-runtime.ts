@@ -4,10 +4,12 @@ import { CuratedMappingRuntimeAuthorizationService } from "../identity/curated-m
 import { curatedStockMappingRegistry } from "../identity/curated-stock-mapping-registry-data";
 import type { CuratedStockMappingRegistry } from "../identity/curated-stock-mapping-registry";
 import { StoredSecQueryService } from "./stored-sec-query-service";
+import { AnalyticalEligibilityService } from "./analytical-eligibility";
 
 export interface TrustedFinancialQueryRuntime {
   readonly authorization: CuratedMappingRuntimeAuthorizationService;
   readonly queries: StoredSecQueryService;
+  readonly eligibility: AnalyticalEligibilityService;
 }
 
 export interface TrustedFinancialQueryRuntimeOptions {
@@ -39,7 +41,11 @@ export function createTrustedFinancialQueryRuntime(
     options.repositories,
     authorization,
   );
-  return Object.freeze({ authorization, queries });
+  return Object.freeze({
+    authorization,
+    queries,
+    eligibility: new AnalyticalEligibilityService(queries),
+  });
 }
 
 export interface DatabaseBackedTrustedFinancialQueryRuntime extends TrustedFinancialQueryRuntime {

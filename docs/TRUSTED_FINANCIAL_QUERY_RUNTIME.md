@@ -117,6 +117,42 @@ or onboard mappings, start ingestion, or write query results. PostgreSQL
 integration fixtures are synthetic, use only the isolated test database, and
 roll back their writes.
 
+## Financial-data quality and analytical eligibility
+
+`financial-data-quality.ts` supplies a pure evaluator for a declared financial
+input. It retains original fact observations and their exact decimal strings;
+it never converts a value to JavaScript `Number`. A zero such as `"0"` is a
+valid observation, while missing is represented separately. The evaluator
+reports machine-readable reasons for missing observations, invalid decimal
+syntax, incomplete required provenance, incompatible units/reporting context,
+ambiguous observations, and a bounded query that may conceal observations.
+
+`AnalyticalEligibilityService`, available as `runtime.eligibility`, composes
+that evaluator with the existing authorized instrument query boundary. An
+analysis declares IDs, taxonomy/tag, optional unit and reporting/fiscal
+context, plus provenance/freshness-policy requirements. It reads persisted
+facts only and preserves those observations in the assessment. It is eligible
+only when every declared input has exactly one structurally suitable result;
+it blocks rather than selecting a source, filing version, decimal spelling, or
+period arbitrarily. A result that reaches the query limit is blocked because
+coverage cannot be established.
+
+No freshness threshold, source precedence, reconciliation, restatement rule,
+currency conversion, accounting policy, financial calculation, or Shariah
+methodology is configured by this capability. If a declared analysis requires
+a freshness policy, it blocks with `FRESHNESS_POLICY_NOT_CONFIGURED`. Existing
+authorization denials also block without querying providers or treating a
+mapping boolean as a bypass. Current persistence does not retain enough
+explicit amendment/reconciliation semantics to determine an authoritative
+observation across filings or sources; that needs reviewed policy and possibly
+future schema design.
+
+The focused unit tests are `financial-data-quality.test.ts` and
+`analytical-eligibility.test.ts`. The synthetic PostgreSQL flow additionally
+demonstrates a successful test-only eligibility assessment after explicit
+onboarding, offline ingestion, persistence, authorization, and readiness;
+its outer transaction is rolled back.
+
 ## Remaining before public API activation
 
 - Source-backed, human-approved registry entries and corresponding explicitly
