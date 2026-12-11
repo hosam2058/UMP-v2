@@ -23,6 +23,16 @@ ephemeral loopback listener. It verifies health without persistence config,
 all three exact unavailable status/code responses, and that an unregistered
 company route stays absent. It does not create a database pool.
 
+The opt-in PostgreSQL suite also covers one synthetic internal path through
+the real boundaries: it onboards a test-only approved mapping inside a rolled
+back transaction, supplies a deterministic in-memory SEC-shaped provider to
+explicit ingestion, and reads the persisted result through the trusted runtime
+and readiness evaluator. It checks exact decimal preservation, unit,
+instant-period metadata, source identity, duplicate ingestion, fail-closed
+unknown-instrument handling, and rollback. The fixture is never put in the
+source-controlled registry, never contacts SEC, and cannot enable public
+routes.
+
 The HTTP logger records expected unavailable responses as warnings with a safe
 error code. It does not serialize the framework-created error or its stack,
 so database or filesystem details cannot appear in those request logs.
