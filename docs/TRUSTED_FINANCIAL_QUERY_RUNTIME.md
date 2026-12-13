@@ -182,6 +182,46 @@ onboarding, offline ingestion, persistence, authorization, and readiness, as
 well as a missing-input blocked assessment. Its outer transaction is rolled
 back and provider call tracking confirms eligibility reads do not invoke it.
 
+## Reconciliation, revision diagnostics, and freshness framework
+
+`financial-observation-reconciliation.ts` compares retained observations in
+pairs. It identifies `exact-duplicate`, `equivalent-decimal`,
+`conflicting-value`, `non-comparable`, `incomplete-identity`, and
+`invalid-decimal` relations using the database package's canonical exact
+decimal semantics. A value conflict is only reported when taxonomy, tag, unit,
+reporting interval, fiscal year, and fiscal period all match. Different units,
+concepts, or periods are non-comparable—not conflicts.
+
+Exact-duplicate classification also checks frame and source-as-of metadata.
+
+Comparison output preserves source and filing metadata and records whether
+source/filing identities match. `amendment-form-observed` is emitted only for
+an observed `/A` form; `possible-later-filing` only describes differing,
+dated filing metadata in a comparable context; and
+`insufficient-revision-metadata` identifies evidence limits. None of these
+signals establishes supersession, restatement linkage, source precedence, or
+an authoritative value. Persistence updates a correction in place under the
+existing fact identity, so it does not retain overwritten historical versions;
+reviewed audit-history/schema work would be needed for authoritative
+restatement history.
+
+`financial-freshness-policy.ts` is a pure evaluator with an explicit
+`evaluatedAt`. It separately calculates reporting-period, filing, retrieval,
+and source-as-of ages. Its outcomes are `unconfigured`, `invalid-policy`,
+`invalid-evaluation-time`, `invalid-temporal-context`, `missing-timestamp`,
+`invalid-timestamp`, `satisfied`, or `violated`.
+
+Only explicitly selected policy dimensions require their corresponding
+timestamps. Missing or invalid metadata for an unrelated dimension does not
+invalidate that policy evaluation.
+Only `purpose: "test-only"` synthetic policies are accepted by this release;
+there is no production policy, default threshold, or automatic activation.
+Optional freshness diagnostics can be attached to a quality/eligibility read,
+but `requireFreshnessPolicy` remains blocked with
+`FRESHNESS_POLICY_NOT_CONFIGURED`. Mapping `mappingAsOf` remains solely an
+identity-authorization time and is not freshness or historical availability
+evidence.
+
 ## Remaining before public API activation
 
 - Source-backed, human-approved registry entries and corresponding explicitly

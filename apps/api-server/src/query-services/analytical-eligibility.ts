@@ -6,6 +6,7 @@ import {
   type FinancialInputRequirement,
 } from "./financial-data-quality";
 import type { StoredSecQueryService } from "./stored-sec-query-service";
+import type { FinancialFreshnessPolicy } from "./financial-freshness-policy";
 
 export interface AnalyticalEligibilityRequirement {
   analysisId: string;
@@ -100,7 +101,10 @@ export class AnalyticalEligibilityService {
   async assessByInstrument(
     instrument: SupportedInstrumentIdentity,
     requirement: AnalyticalEligibilityRequirement,
-    options: { mappingAsOf?: Date } = {},
+    options: {
+      mappingAsOf?: Date;
+      freshness?: { policy?: FinancialFreshnessPolicy; evaluatedAt: Date };
+    } = {},
   ): Promise<AnalyticalEligibilityAssessment | EligibilityFailure> {
     if (!validRequirement(requirement))
       return {
@@ -163,6 +167,7 @@ export class AnalyticalEligibilityService {
       inputs.push(
         assessFinancialInputQuality(input, result.items, {
           queryMayBeIncomplete: result.items.length === result.limit,
+          ...(options.freshness ? { freshness: options.freshness } : {}),
         }),
       );
     }

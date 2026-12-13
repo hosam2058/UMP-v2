@@ -94,6 +94,21 @@ test("eligibility fails closed for missing facts, bounded results, policy gaps, 
     assert.deepEqual(freshness.policyReasons, [
       "FRESHNESS_POLICY_NOT_CONFIGURED",
     ]);
+  const testOnlyPolicy = await service([fact]).assessByInstrument(
+    { symbol: "ACME", exchange: "XNAS" },
+    { ...req, inputs: [{ ...req.inputs[0]!, requireFreshnessPolicy: true }] },
+    {
+      freshness: {
+        policy: { purpose: "test-only", maxRetrievalAgeMs: 86_400_000 },
+        evaluatedAt: new Date("2026-02-03T00:00:00Z"),
+      },
+    },
+  );
+  assert.equal(testOnlyPolicy.status, "blocked");
+  if (testOnlyPolicy.status === "blocked" && "policyReasons" in testOnlyPolicy)
+    assert.deepEqual(testOnlyPolicy.policyReasons, [
+      "FRESHNESS_POLICY_NOT_CONFIGURED",
+    ]);
   assert.deepEqual(
     await service([], "unauthorized-mapping").assessByInstrument(
       { symbol: "ACME", exchange: "XNAS" },

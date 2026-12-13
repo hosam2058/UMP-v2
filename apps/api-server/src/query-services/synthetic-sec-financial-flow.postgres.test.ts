@@ -272,6 +272,12 @@ test("PostgreSQL: synthetic SEC fixture flows through onboarding, ingestion, tru
               },
             ],
           },
+          {
+            freshness: {
+              policy: { purpose: "test-only", maxRetrievalAgeMs: 86_400_000 },
+              evaluatedAt: new Date("2026-06-03T00:00:00.000Z"),
+            },
+          },
         );
         assert.equal(eligibility.status, "eligible");
         if (eligibility.status === "eligible") {
@@ -282,6 +288,10 @@ test("PostgreSQL: synthetic SEC fixture flows through onboarding, ingestion, tru
           assert.equal(
             eligibility.authorization?.mappingRevisionId,
             "synthetic-sec-flow@1",
+          );
+          assert.equal(
+            eligibility.inputs[0]?.freshness?.[0]?.status,
+            "satisfied",
           );
         }
         const missingEligibility = await runtime.eligibility.assessByInstrument(

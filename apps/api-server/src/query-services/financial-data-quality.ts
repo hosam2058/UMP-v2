@@ -1,4 +1,13 @@
 import type { StoredFundamentalFact } from "./stored-sec-query-service";
+import {
+  reconcileFinancialObservations,
+  type ObservationComparison,
+} from "./financial-observation-reconciliation";
+import {
+  assessFinancialFreshness,
+  type FinancialFreshnessAssessment,
+  type FinancialFreshnessPolicy,
+} from "./financial-freshness-policy";
 
 export type FinancialDataQualityReason =
   | "MISSING_OBSERVATION"
@@ -32,6 +41,8 @@ export interface FinancialInputQuality {
   status: "suitable" | "missing" | "invalid" | "ambiguous" | "incomplete";
   reasons: readonly FinancialDataQualityReason[];
   observations: readonly StoredFundamentalFact[];
+  reconciliation: readonly ObservationComparison[];
+  freshness?: readonly FinancialFreshnessAssessment[];
 }
 
 // Matches the repository's canonical decimal contract, including exponent form.
@@ -108,7 +119,10 @@ function compatible(
 export function assessFinancialInputQuality(
   requirement: FinancialInputRequirement,
   observations: readonly StoredFundamentalFact[],
-  options: { queryMayBeIncomplete?: boolean } = {},
+  options: {
+    queryMayBeIncomplete?: boolean;
+    freshness?: { policy?: FinancialFreshnessPolicy; evaluatedAt: Date };
+  } = {},
 ): FinancialInputQuality {
   const reasons: FinancialDataQualityReason[] = [];
   if (observations.length === 0) reasons.push("MISSING_OBSERVATION");
@@ -148,5 +162,22 @@ export function assessFinancialInputQuality(
         : reasons.length > 0
           ? "incomplete"
           : "suitable";
-  return { requirementId: requirement.id, status, reasons, observations };
+  return {
+    requirementId: requirement.id,
+    status,
+    reasons,
+    observations,
+    reconciliation: reconcileFinancialObservations(observations),
+    ...(options.freshness
+      ? {
+          freshness: observations.map((fact) =>
+            assessFinancialFreshness(
+              fact,
+              options.freshness!.evaluatedAt,
+              options.freshness!.policy,
+            ),
+          ),
+        }
+      : {}),
+  };
 }

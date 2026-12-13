@@ -332,7 +332,8 @@ function sameValue(left: unknown, right: unknown): boolean {
 const DECIMAL_NUMBER_PATTERN =
   /^(-?)(0|[1-9]\d*)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
 
-function canonicalDecimal(value: string): string | null {
+/** Canonical exact-decimal representation used for fact duplicate detection. */
+export function canonicalDecimal(value: string): string | null {
   const match = DECIMAL_NUMBER_PATTERN.exec(value);
   if (!match) return null;
 
@@ -503,14 +504,18 @@ export function createRepositories(
           input.taxonomy === undefined
             ? undefined
             : eq(fundamentalFacts.taxonomy, input.taxonomy),
-          input.tag === undefined ? undefined : eq(fundamentalFacts.tag, input.tag),
+          input.tag === undefined
+            ? undefined
+            : eq(fundamentalFacts.tag, input.tag),
           input.fiscalYear === undefined
             ? undefined
             : eq(fundamentalFacts.fiscalYear, input.fiscalYear),
           input.fiscalPeriod === undefined
             ? undefined
             : eq(fundamentalFacts.fiscalPeriod, input.fiscalPeriod),
-          input.form === undefined ? undefined : eq(fundamentalFacts.form, input.form),
+          input.form === undefined
+            ? undefined
+            : eq(fundamentalFacts.form, input.form),
           input.reportingStart === undefined
             ? undefined
             : input.reportingStart === null
@@ -734,8 +739,14 @@ export function createRepositories(
             .from(curatedStockMappingLifecycleEvents)
             .where(
               and(
-                eq(curatedStockMappingLifecycleEvents.revisionId, input.revisionId),
-                eq(curatedStockMappingLifecycleEvents.lifecycle, input.lifecycle),
+                eq(
+                  curatedStockMappingLifecycleEvents.revisionId,
+                  input.revisionId,
+                ),
+                eq(
+                  curatedStockMappingLifecycleEvents.lifecycle,
+                  input.lifecycle,
+                ),
                 input.successorRevisionId === null
                   ? isNull(
                       curatedStockMappingLifecycleEvents.successorRevisionId,
